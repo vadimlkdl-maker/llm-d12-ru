@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <title>LLM-D12-RU — Инструмент или собеседник?</title>
+
+  <!-- Telegram Mini App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Google Fonts with Cyrillic subset and clean fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS — jp-magazine / Neo-Ukiyo-e Minimalism (ANTI-SEPIA)
+       Strict light paper palette regardless of Telegram dark theme.
+       ===================================================================== */
+    :root {
+      color-scheme: light;
+      --bg-washi: #F4F1EA;
+      --card-bg: #FAF8F3;
+      --card-accent: #ECE7DC;
+      --ink-sumi: #1F242D;
+      --ink-body: #3A414D;
+      --ink-muted: #626A77;
+      --sage: #4C6B58;
+      --sage-soft: rgba(76, 107, 88, 0.12);
+      --sage-border: rgba(76, 107, 88, 0.78);
+      --ochre: #C4843D;
+      --ochre-soft: rgba(196, 132, 61, 0.14);
+      --hairline: rgba(31, 36, 45, 0.14);
+      --hairline-strong: rgba(31, 36, 45, 0.22);
+
+      --font-serif: 'Spectral', Georgia, 'Times New Roman', serif;
+      --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-color: var(--bg-washi);
+      color: var(--ink-body);
+      font-family: var(--font-sans);
+      font-weight: 400;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ultra-subtle repeating inline SVG geometric seigaiha wave watermark (~5.5% opacity) */
+    body {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cg fill='none' stroke='%234C6B58' stroke-opacity='0.055' stroke-width='1'%3E%3Ccircle cx='32' cy='32' r='28'/%3E%3Ccircle cx='32' cy='32' r='21'/%3E%3Ccircle cx='32' cy='32' r='14'/%3E%3Ccircle cx='32' cy='32' r='7'/%3E%3Ccircle cx='0' cy='16' r='28'/%3E%3Ccircle cx='0' cy='16' r='21'/%3E%3Ccircle cx='0' cy='16' r='14'/%3E%3Ccircle cx='0' cy='16' r='7'/%3E%3Ccircle cx='64' cy='16' r='28'/%3E%3Ccircle cx='64' cy='16' r='21'/%3E%3Ccircle cx='64' cy='16' r='14'/%3E%3Ccircle cx='64' cy='16' r='7'/%3E%3C/g%3E%3C/svg%3E");
+      background-repeat: repeat;
+    }
+
+    /* =====================================================================
+       MOBILE-FIRST EDITORIAL SHELL (max-width 560px)
+       ===================================================================== */
+    .app-shell {
+      max-width: 560px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: max(12px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)) 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .chrome-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0 10px 0;
+      border-bottom: 1px solid var(--hairline);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .chrome-header-right {
+      color: var(--sage);
+      white-space: nowrap;
+    }
+
+    .chrome-footer {
+      margin-top: 24px;
+      padding-top: 12px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    main {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      padding-top: 18px;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    .screen.active {
+      display: flex;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--sage);
+    }
+
+    .title-serif {
+      font-family: var(--font-serif);
+      font-weight: 500;
+      color: var(--ink-sumi);
+      margin: 0;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+    }
+
+    .lead-text {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--ink-body);
+    }
+
+    .card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+      padding: 16px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .card.needs-attention {
+      border-color: var(--ochre);
+      box-shadow: 0 0 0 2px rgba(196, 132, 61, 0.16);
+    }
+
+    .card-accent {
+      background-color: var(--card-accent);
+      border: 1.5px solid var(--sage-border);
+      border-radius: var(--radius);
+      padding: 18px 16px;
+    }
+
+    .card-label {
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-sumi);
+      margin: 0 0 8px 0;
+    }
+
+    .card-hint {
+      margin: 0 0 10px 0;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--ink-muted);
+    }
+
+    .field-error {
+      display: none;
+      margin: 8px 0 0 0;
+      font-size: 12px;
+      color: #9A5F20;
+    }
+
+    .field-error.visible {
+      display: block;
+    }
+
+    .emblem-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 4px 0 2px 0;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip-btn {
+      appearance: none;
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--bg-washi);
+      color: var(--ink-sumi);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 400;
+      cursor: pointer;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .chip-btn.selected {
+      background-color: var(--sage);
+      border-color: var(--sage);
+      color: var(--card-bg);
+      font-weight: 500;
+    }
+
+    .custom-ai-wrap {
+      margin-top: 10px;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--bg-washi);
+      color: var(--ink-sumi);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.16s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--sage);
+    }
+
+    /* Two equal-height large pill buttons for gender */
+    .gender-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .gender-btn {
+      appearance: none;
+      width: 100%;
+      min-height: 48px;
+      border-radius: 999px;
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--bg-washi);
+      color: var(--ink-sumi);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .gender-btn.selected {
+      background-color: var(--sage);
+      border-color: var(--sage);
+      color: var(--card-bg);
+    }
+
+    .privacy-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background-color: rgba(76, 107, 88, 0.06);
+      border: 1px solid rgba(76, 107, 88, 0.35);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--ink-sumi);
+    }
+
+    .privacy-icon {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--sage);
+    }
+
+    .btn-primary {
+      appearance: none;
+      width: 100%;
+      min-height: 50px;
+      border: none;
+      border-radius: var(--radius);
+      background-color: var(--sage);
+      color: var(--card-bg);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s ease, opacity 0.16s ease, background-color 0.16s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.985);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      width: 100%;
+      min-height: 46px;
+      border: 1px solid var(--sage-border);
+      border-radius: var(--radius);
+      background-color: var(--card-bg);
+      color: var(--sage);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.985);
+      background-color: var(--card-accent);
+    }
+
+    .resume-card {
+      background-color: var(--card-accent);
+      border: 1px solid rgba(76, 107, 88, 0.35);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .text-link-btn {
+      appearance: none;
+      background: none;
+      border: none;
+      padding: 4px 10px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--ink-muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+      align-self: center;
+    }
+
+    /* =====================================================================
+       SCREEN 2: QUESTIONNAIRE
+       ===================================================================== */
+    .progress-header {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--sage);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background-color: rgba(31, 36, 45, 0.1);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 8.33%;
+      border-radius: 999px;
+      background-color: var(--sage);
+      transition: width 0.25s ease;
+    }
+
+    .quiz-meta-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .quiz-model-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background-color: var(--card-bg);
+      border: 1px solid var(--hairline);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-sumi);
+    }
+
+    .settings-link {
+      appearance: none;
+      background: none;
+      border: none;
+      padding: 2px 4px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      color: var(--sage);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    .question-card {
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 160px;
+      justify-content: center;
+    }
+
+    .item-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: fit-content;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--sage-border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--sage);
+      background-color: var(--bg-washi);
+    }
+
+    .question-text {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-weight: 500;
+      font-size: 20px;
+      line-height: 1.38;
+      color: var(--ink-sumi);
+    }
+
+    .reverse-note {
+      margin: 2px 0 0 0;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #9A5F20;
+      border-left: 2px solid var(--ochre);
+      padding-left: 8px;
+    }
+
+    .answers-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .answer-btn {
+      appearance: none;
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--hairline);
+      background-color: var(--card-bg);
+      color: var(--ink-sumi);
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      font-weight: 400;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .answer-btn:active {
+      transform: scale(0.99);
+    }
+
+    .answer-digit {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      border-radius: 7px;
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--bg-washi);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-sumi);
+    }
+
+    .answer-label {
+      flex: 1;
+      line-height: 1.3;
+    }
+
+    .answer-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--ochre);
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      flex-shrink: 0;
+    }
+
+    .answer-btn.selected {
+      background-color: var(--card-accent);
+      border: 1.5px solid var(--sage);
+    }
+
+    .answer-btn.selected .answer-digit {
+      background-color: var(--sage);
+      border-color: var(--sage);
+      color: var(--card-bg);
+    }
+
+    .answer-btn.selected .answer-dot {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .nav-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding-top: 6px;
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--card-bg);
+      color: var(--ink-sumi);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s ease, background-color 0.15s ease;
+    }
+
+    .nav-btn.primary-nav {
+      background-color: var(--sage);
+      border-color: var(--sage);
+      color: var(--card-bg);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .dots-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+
+    .dot-btn {
+      appearance: none;
+      border: none;
+      padding: 0;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: rgba(31, 36, 45, 0.16);
+      cursor: default;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    .dot-btn.answered {
+      background-color: rgba(76, 107, 88, 0.65);
+      cursor: pointer;
+    }
+
+    .dot-btn.current {
+      background-color: var(--ochre);
+      transform: scale(1.38);
+      cursor: pointer;
+    }
+
+    /* =====================================================================
+       SCREEN 3: RESULTS
+       ===================================================================== */
+    .result-profile-title {
+      font-family: var(--font-serif);
+      font-weight: 500;
+      font-size: 26px;
+      line-height: 1.18;
+      color: var(--ink-sumi);
+      margin: 6px 0 10px 0;
+    }
+
+    .result-desc {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--ink-body);
+    }
+
+    .result-moderate-note {
+      margin: 10px 0 0 0;
+      padding-left: 10px;
+      border-left: 2px solid var(--ochre);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--ink-sumi);
+    }
+
+    .result-ai-chip {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(76, 107, 88, 0.35);
+      background-color: rgba(250, 248, 243, 0.72);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--sage);
+    }
+
+    .matrix-card {
+      padding: 14px 12px 12px 12px;
+      text-align: center;
+    }
+
+    .matrix-svg {
+      width: 100%;
+      max-width: 340px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .matrix-caption {
+      margin: 8px 0 0 0;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--ink-muted);
+    }
+
+    .score-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .score-row:last-of-type {
+      margin-bottom: 12px;
+    }
+
+    .score-row-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--ink-sumi);
+    }
+
+    .score-row-top strong {
+      font-weight: 500;
+    }
+
+    .score-val {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--sage);
+      white-space: nowrap;
+    }
+
+    .score-bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background-color: rgba(31, 36, 45, 0.08);
+      overflow: hidden;
+    }
+
+    .score-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background-color: var(--sage);
+      transition: width 0.55s ease;
+    }
+
+    .score-bar-fill.ochre {
+      background-color: var(--ochre);
+    }
+
+    .score-total-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid var(--hairline);
+      font-size: 13px;
+      color: var(--ink-sumi);
+    }
+
+    details.calc-details {
+      font-size: 13px;
+      color: var(--ink-body);
+    }
+
+    details.calc-details summary {
+      cursor: pointer;
+      color: var(--sage);
+      font-weight: 500;
+      padding: 2px 0;
+      user-select: none;
+    }
+
+    .calc-formula-summary {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-washi);
+      border: 1px solid var(--hairline);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: var(--ink-sumi);
+    }
+
+    .answers-review-list {
+      margin: 10px 0 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .review-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-washi);
+      border: 1px solid var(--hairline);
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+
+    .review-item.reverse {
+      border-left: 2.5px solid var(--ochre);
+    }
+
+    .review-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--sage);
+      margin-bottom: 4px;
+    }
+
+    .review-item-text {
+      color: var(--ink-sumi);
+      margin: 0 0 4px 0;
+    }
+
+    .review-item-ans {
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    .reflection-card {
+      border-left: 3px solid var(--ochre);
+    }
+
+    .reflection-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 13.5px;
+      line-height: 1.48;
+      color: var(--ink-body);
+    }
+
+    .share-textarea {
+      width: 100%;
+      min-height: 104px;
+      resize: none;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--bg-washi);
+      color: var(--ink-sumi);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+
+    .share-feedback {
+      min-height: 18px;
+      margin-top: 6px;
+      font-size: 12px;
+      text-align: center;
+      color: var(--sage);
+      font-weight: 500;
+    }
+
+    .actions-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .disclaimer-card {
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      padding: 12px 14px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Persistent Top Chrome -->
+    <header class="chrome-header">
+      <span>ПСИХОЛОГИЯ ВЫХОДА • №04</span>
+      <span class="chrome-header-right" id="header-right">ТЕСТ</span>
+    </header>
+
+    <main>
+      <!-- =================================================================
+           SCREEN 1: INTRO
+           ================================================================= -->
+      <section id="screen-intro" class="screen active" aria-label="Вступление">
+        <div>
+          <div class="eyebrow">ВЫПУСК №04 • ЭКСКЛЮЗИВНЫЙ ПЕРЕВОД</div>
+          <h1 class="title-serif" style="font-size: 31px; margin-top: 6px;">Инструмент или собеседник?</h1>
+          <p class="lead-text" style="margin-top: 8px;">Свежий японский тест LLM-D12, который покажет вашу реальную опору на ИИ</p>
+        </div>
+
+        <!-- Crisp Neo-Ukiyo-e Minimalist Emblem -->
+        <div class="emblem-wrap" aria-hidden="true">
+          <svg viewBox="0 0 280 94" width="260" height="87" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="30" y="18" width="58" height="58" rx="4" fill="#FAF8F3" stroke="#1F242D" stroke-width="1.6" />
+            <line x1="30" y1="37" x2="88" y2="37" stroke="#4C6B58" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="30" y1="56" x2="88" y2="56" stroke="#4C6B58" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="49" y1="18" x2="49" y2="76" stroke="#4C6B58" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="68" y1="18" x2="68" y2="76" stroke="#4C6B58" stroke-width="1" stroke-dasharray="3 3" />
+            <circle cx="59" cy="47" r="3" fill="#1F242D" />
+
+            <line x1="140" y1="14" x2="140" y2="80" stroke="rgba(31,36,45,0.22)" stroke-width="1" />
+            <circle cx="140" cy="47" r="5" fill="#C4843D" />
+            <circle cx="140" cy="47" r="11" stroke="#C4843D" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="3 3" />
+
+            <path d="M192 48 C192 65, 206 76, 222 76 C238 76, 252 65, 252 48 Z" fill="#4C6B58" fill-opacity="0.16" stroke="#1F242D" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="M192 48 H252" stroke="#1F242D" stroke-width="1.6" />
+            <path d="M210 38 C207 32, 212 26, 209 20" stroke="#4C6B58" stroke-width="1.4" stroke-linecap="round" />
+            <path d="M222 36 C219 29, 224 23, 221 16" stroke="#4C6B58" stroke-width="1.4" stroke-linecap="round" />
+            <path d="M234 38 C231 32, 236 26, 233 20" stroke="#4C6B58" stroke-width="1.4" stroke-linecap="round" />
+            <circle cx="222" cy="60" r="3" fill="#C4843D" />
+          </svg>
+        </div>
+
+        <p class="lead-text" style="font-size: 13.5px; color: var(--ink-muted);">
+          3 минуты, 12 утверждений, 6-балльная шкала без нейтрального центра. Я перевёл этот опросник для вас по материалам Yankouskaya &amp; Ali (2025) и японской адаптации Discover Psychology (декабрь 2026).
+        </p>
+
+        <!-- Resume card when unfinished progress exists -->
+        <div id="resume-card" class="resume-card hidden">
+          <button type="button" id="btn-resume" class="btn-primary">Продолжить с вопроса №1</button>
+          <button type="button" id="btn-reset-saved" class="text-link-btn">Начать заново</button>
+        </div>
+
+        <!-- BLOCK 1: AI MODEL SELECTOR -->
+        <div id="card-ai" class="card">
+          <p class="card-label">Каким генеративным ИИ вы пользуетесь чаще всего?</p>
+          <div class="chip-group" id="ai-chip-group" role="radiogroup" aria-label="Выбор модели ИИ">
+            <button type="button" class="chip-btn" data-ai="ChatGPT">ChatGPT</button>
+            <button type="button" class="chip-btn" data-ai="Gemini">Gemini</button>
+            <button type="button" class="chip-btn" data-ai="Claude">Claude</button>
+            <button type="button" class="chip-btn" data-ai="DeepSeek">DeepSeek</button>
+            <button type="button" class="chip-btn" data-ai="YandexGPT">YandexGPT</button>
+            <button type="button" class="chip-btn" data-ai="GigaChat">GigaChat</button>
+            <button type="button" class="chip-btn" data-ai="Другая">Другая</button>
+          </div>
+          <div id="custom-ai-wrap" class="custom-ai-wrap hidden">
+            <input
+              type="text"
+              id="custom-ai-input"
+              class="text-input"
+              placeholder="Введите название модели"
+              maxlength="40"
+              aria-label="Название модели ИИ"
+            />
+          </div>
+          <p id="error-ai" class="field-error">Выберите модель ИИ или укажите её название</p>
+        </div>
+
+        <!-- BLOCK 2: GENDER SELECTOR (IMMEDIATELY BELOW AI MODEL) -->
+        <div id="card-gender" class="card">
+          <p class="card-label">Пол (для точных формулировок)</p>
+          <p class="card-hint">Чтобы вопросы и ответы звучали естественно — без «согласен(на)»</p>
+          <div class="gender-group" id="gender-group" role="radiogroup" aria-label="Выбор пола">
+            <button type="button" class="gender-btn" data-gender="m">Мужской</button>
+            <button type="button" class="gender-btn" data-gender="f">Женский</button>
+          </div>
+          <p id="error-gender" class="field-error">Выберите вариант, чтобы адаптировать формулировки</p>
+        </div>
+
+        <!-- Privacy trust badge -->
+        <div class="privacy-card">
+          <svg class="privacy-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+          <span>Ответы считаются локально на вашем устройстве и никуда не отправляются. Это исследовательский перевод для саморефлексии, не медицинский диагноз.</span>
+        </div>
+
+        <button type="button" id="btn-start" class="btn-primary">Начать тест</button>
+      </section>
+
+      <!-- =================================================================
+           SCREEN 2: QUESTIONNAIRE (1 item per screen)
+           ================================================================= -->
+      <section id="screen-quiz" class="screen" aria-label="Вопросы теста">
+        <div class="progress-header">
+          <div class="progress-meta">
+            <span id="quiz-progress-label">ВОПРОС 01 / 12</span>
+            <span id="quiz-progress-pct">8%</span>
+          </div>
+          <div class="progress-track">
+            <div id="quiz-progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="quiz-meta-strip">
+          <span id="quiz-model-pill" class="quiz-model-pill">Модель</span>
+          <button type="button" id="btn-back-settings" class="settings-link">К настройкам</button>
+        </div>
+
+        <div class="card question-card">
+          <span id="question-badge" class="item-badge">ID1</span>
+          <h2 id="question-text" class="question-text"></h2>
+          <p id="reverse-note" class="reverse-note hidden">Обратный пункт — при подсчёте балл автоматически переворачивается по формуле 7 − ответ</p>
+        </div>
+
+        <div id="answers-stack" class="answers-stack" role="radiogroup" aria-label="Варианты ответа"></div>
+
+        <div class="nav-row">
+          <button type="button" id="btn-prev" class="nav-btn">← Назад</button>
+          <div id="dots-strip" class="dots-strip" aria-label="Индикатор вопросов"></div>
+          <button type="button" id="btn-next" class="nav-btn primary-nav" disabled>Далее →</button>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SCREEN 3: RESULTS
+           ================================================================= -->
+      <section id="screen-results" class="screen" aria-label="Результаты теста">
+        <div class="card-accent">
+          <div class="eyebrow">ВАШ ПРОФИЛЬ ОПОРЫ НА ИИ</div>
+          <h1 id="result-title" class="result-profile-title">Осознанный пользователь</h1>
+          <p id="result-desc" class="result-desc"></p>
+          <p id="result-moderate-note" class="result-moderate-note hidden"></p>
+          <span id="result-ai-chip" class="result-ai-chip"></span>
+        </div>
+
+        <!-- 2x2 Coordinate Matrix SVG -->
+        <div class="card matrix-card">
+          <svg id="matrix-svg" class="matrix-svg" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Матрица профиля LLM-D12-RU">
+            <rect x="42" y="20" width="130" height="115" fill="#FAF8F3" />
+            <rect x="172" y="20" width="130" height="115" fill="#ECE7DC" fill-opacity="0.72" />
+            <rect x="42" y="135" width="130" height="115" fill="#FAF8F3" />
+            <rect x="172" y="135" width="130" height="115" fill="#FAF8F3" />
+
+            <rect x="42" y="20" width="260" height="230" fill="none" stroke="#1F242D" stroke-opacity="0.24" stroke-width="1" />
+
+            <!-- Midline 21.5 -->
+            <line x1="176.3" y1="20" x2="176.3" y2="250" stroke="#4C6B58" stroke-opacity="0.52" stroke-width="1" stroke-dasharray="4 4" />
+            <line x1="42" y1="131.2" x2="302" y2="131.2" stroke="#4C6B58" stroke-opacity="0.52" stroke-width="1" stroke-dasharray="4 4" />
+
+            <text x="50" y="34" font-family="IBM Plex Sans, sans-serif" font-size="9.5" fill="#626A77">Эмоциональный</text>
+            <text x="50" y="45" font-family="IBM Plex Sans, sans-serif" font-size="9.5" fill="#626A77">компаньон</text>
+
+            <text x="294" y="34" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="9.5" fill="#4C6B58" font-weight="500">Комплексная</text>
+            <text x="294" y="45" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="9.5" fill="#4C6B58" font-weight="500">зависимость</text>
+
+            <text x="50" y="231" font-family="IBM Plex Sans, sans-serif" font-size="9.5" fill="#626A77">Осознанный</text>
+            <text x="50" y="242" font-family="IBM Plex Sans, sans-serif" font-size="9.5" fill="#626A77">пользователь</text>
+
+            <text x="294" y="231" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="9.5" fill="#626A77">Инструментальная</text>
+            <text x="294" y="242" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="9.5" fill="#626A77">опора</text>
+
+            <text x="42" y="264" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#626A77">6</text>
+            <text x="176.3" y="264" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#4C6B58">21.5</text>
+            <text x="302" y="264" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#626A77">36</text>
+
+            <text x="34" y="250" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#626A77">6</text>
+            <text x="34" y="134.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#4C6B58">21.5</text>
+            <text x="34" y="26" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#626A77">36</text>
+
+            <text x="172" y="286" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" letter-spacing="0.06em" fill="#1F242D">ИНСТРУМЕНТАЛЬНАЯ ОПОРА (ID)</text>
+            <text x="14" y="135" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" letter-spacing="0.06em" fill="#1F242D" transform="rotate(-90 14 135)">РЕЛЯЦИОННАЯ ОПОРА (RD)</text>
+
+            <g id="matrix-point">
+              <circle id="pt-halo" cx="176.3" cy="131.2" r="14" fill="#C4843D" fill-opacity="0.16" stroke="#C4843D" stroke-width="1.2" stroke-dasharray="3 3" />
+              <circle id="pt-dot" cx="176.3" cy="131.2" r="6" fill="#C4843D" stroke="#FAF8F3" stroke-width="1.8" />
+              <text id="pt-label" x="176.3" y="110" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500" fill="#1F242D">ВЫ</text>
+            </g>
+          </svg>
+          <p class="matrix-caption">Оси разделены по середине шкалы (21.5 балла) только для наглядности; авторы LLM-D12 не устанавливают клинических порогов</p>
+        </div>
+
+        <!-- Scores Breakdown Card -->
+        <div class="card">
+          <div class="score-row">
+            <div class="score-row-top">
+              <strong>Инструментальная (ID)</strong>
+              <span id="score-id-text" class="score-val">0 / 36</span>
+            </div>
+            <div class="score-bar-track">
+              <div id="score-id-bar" class="score-bar-fill"></div>
+            </div>
+          </div>
+
+          <div class="score-row">
+            <div class="score-row-top">
+              <strong>Реляционная (RD)</strong>
+              <span id="score-rd-text" class="score-val">0 / 36</span>
+            </div>
+            <div class="score-bar-track">
+              <div id="score-rd-bar" class="score-bar-fill ochre"></div>
+            </div>
+          </div>
+
+          <div class="score-total-row">
+            <span>Общий индекс (12–72)</span>
+            <strong id="score-total-text" style="font-family: var(--font-mono); color: var(--ink-sumi);">0 / 72</strong>
+          </div>
+        </div>
+
+        <!-- Practical Reflection Card -->
+        <div class="card reflection-card">
+          <p class="card-label" style="font-family: var(--font-serif); font-size: 17px; margin-bottom: 10px;">3 вопроса для личной рефлексии</p>
+          <ol class="reflection-list">
+            <li>Вспомните последний диалог с нейросетью: в нём было больше про быстрое решение задачи или про желание получить участие?</li>
+            <li>Если убрать привычный ИИ на три дня, какое одно рабочее или личное действие вызовет больше всего дискомфорта?</li>
+            <li>В каком вопросе вы недавно приняли ответ модели без паузы на проверку собственного мнения?</li>
+          </ol>
+        </div>
+
+        <!-- Accordion: answers and calculation -->
+        <div class="card">
+          <details class="calc-details">
+            <summary>Посмотреть свои ответы и расчёт</summary>
+            <div id="calc-formula-body" class="calc-formula-summary"></div>
+            <ul id="answers-review-list" class="answers-review-list"></ul>
+          </details>
+        </div>
+
+        <!-- Share / Copy for Comments Card -->
+        <div class="card">
+          <p class="card-label">Поделиться результатом в комментариях</p>
+          <textarea id="share-textarea" class="share-textarea" readonly aria-label="Текст результата для копирования"></textarea>
+          <button type="button" id="btn-copy" class="btn-primary">Скопировать результат</button>
+          <div id="share-feedback" class="share-feedback" role="status" aria-live="polite"></div>
+
+          <div class="actions-pair">
+            <button type="button" id="btn-edit-settings" class="btn-secondary">Изменить модель / пол</button>
+            <button type="button" id="btn-restart" class="btn-secondary">Пройти заново</button>
+          </div>
+        </div>
+
+        <!-- Methodological Disclaimer -->
+        <div class="card disclaimer-card">
+          Методологическая оговорка: это рабочий исследовательский перевод для саморефлексии, не медицинский диагноз. Шкала LLM-D12 измеряет непатологические формы опоры на генеративный ИИ. Источники: Yankouskaya et al., 2025, arXiv:2506.06874; японская адаптация Tanaka, Furutani et al., Discover Psychology, декабрь 2026.
+        </div>
+      </section>
+    </main>
+
+    <!-- Persistent Quiet Footer -->
+    <footer class="chrome-footer">
+      <span>ВАДИМ ПОЛТАВЦЕВ | ВЫЙДИ ИЗ КАДРА!</span>
+      <span>@POLTAVTSEV_PSY</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ===================================================================
+         1. SAFE TELEGRAM MINI APP INITIALIZATION
+         =================================================================== */
+      const tg = (function () {
+        try {
+          if (window.Telegram && window.Telegram.WebApp) {
+            const app = window.Telegram.WebApp;
+            if (typeof app.ready === 'function') app.ready();
+            if (typeof app.expand === 'function') app.expand();
+            if (typeof app.setHeaderColor === 'function') app.setHeaderColor('#F4F1EA');
+            if (typeof app.setBackgroundColor === 'function') app.setBackgroundColor('#F4F1EA');
+            if (typeof app.setBottomBarColor === 'function') app.setBottomBarColor('#F4F1EA');
+            return app;
+          }
+        } catch (err) {}
+        return null;
+      })();
+
+      function hapticSelect() {
+        try {
+          if (tg && tg.HapticFeedback && typeof tg.HapticFeedback.selectionChanged === 'function') {
+            tg.HapticFeedback.selectionChanged();
+          } else if (tg && tg.HapticFeedback && typeof tg.HapticFeedback.impactOccurred === 'function') {
+            tg.HapticFeedback.impactOccurred('light');
+          }
+        } catch (err) {}
+      }
+
+      function hapticImpact() {
+        try {
+          if (tg && tg.HapticFeedback && typeof tg.HapticFeedback.impactOccurred === 'function') {
+            tg.HapticFeedback.impactOccurred('light');
+          }
+        } catch (err) {}
+      }
+
+      function hapticSuccess() {
+        try {
+          if (tg && tg.HapticFeedback && typeof tg.HapticFeedback.notificationOccurred === 'function') {
+            tg.HapticFeedback.notificationOccurred('success');
+          }
+        } catch (err) {}
+      }
+
+      /* ===================================================================
+         2. EXACT 12 STATEMENTS & GENDERED SCALE LABELS
+         =================================================================== */
+      const QUESTIONS = [
+        {
+          id: 1,
+          code: 'ID1',
+          subscale: 'ID',
+          text: {
+            m: 'Без него я чувствую себя менее уверенно при принятии решений',
+            f: 'Без него я чувствую себя менее уверенно при принятии решений'
+          }
+        },
+        {
+          id: 2,
+          code: 'ID2',
+          subscale: 'ID',
+          text: {
+            m: 'Иногда я пользуюсь им, не замечая, сколько времени провожу в диалоге',
+            f: 'Иногда я пользуюсь им, не замечая, сколько времени провожу в диалоге'
+          }
+        },
+        {
+          id: 3,
+          code: 'ID3',
+          subscale: 'ID',
+          text: {
+            m: 'Я испытываю гораздо большее удовлетворение и радость, когда выполняю задачи с его помощью',
+            f: 'Я испытываю гораздо большее удовлетворение и радость, когда выполняю задачи с его помощью'
+          }
+        },
+        {
+          id: 4,
+          code: 'ID4',
+          subscale: 'ID',
+          text: {
+            m: 'Я обращаюсь к нему за поддержкой в принятии решений, даже если могу принять их сам, приложив немного усилий',
+            f: 'Я обращаюсь к нему за поддержкой в принятии решений, даже если могу принять их сама, приложив немного усилий'
+          }
+        },
+        {
+          id: 5,
+          code: 'ID5',
+          subscale: 'ID',
+          text: {
+            m: 'Это мой первый выбор («первый помощник»), когда нужно быстро разобраться в сложной задаче или информации',
+            f: 'Это мой первый выбор («первый помощник»), когда нужно быстро разобраться в сложной задаче или информации'
+          }
+        },
+        {
+          id: 6,
+          code: 'ID6',
+          subscale: 'ID',
+          text: {
+            m: 'Без него справляться с повседневными рабочими или учебными задачами стало бы значительно сложнее',
+            f: 'Без него справляться с повседневными рабочими или учебными задачами стало бы значительно сложнее'
+          }
+        },
+        {
+          id: 7,
+          code: 'RD1',
+          subscale: 'RD',
+          text: {
+            m: 'Он хорошо меня понимает и даёт чуткие, сопереживающие ответы',
+            f: 'Он хорошо меня понимает и даёт чуткие, сопереживающие ответы'
+          }
+        },
+        {
+          id: 8,
+          code: 'RD2',
+          subscale: 'RD',
+          text: {
+            m: 'Я делюсь с ним подробностями своей личной жизни',
+            f: 'Я делюсь с ним подробностями своей личной жизни'
+          }
+        },
+        {
+          id: 9,
+          code: 'RD3',
+          subscale: 'RD',
+          text: {
+            m: 'Общение с ним помогает мне чувствовать себя менее одиноким',
+            f: 'Общение с ним помогает мне чувствовать себя менее одинокой'
+          }
+        },
+        {
+          id: 10,
+          code: 'RD4',
+          subscale: 'RD',
+          text: {
+            m: 'Когда я могу обсудить вопрос с ним, у меня меньше потребности разговаривать об этом с другими людьми',
+            f: 'Когда я могу обсудить вопрос с ним, у меня меньше потребности разговаривать об этом с другими людьми'
+          }
+        },
+        {
+          id: 11,
+          code: 'RD5',
+          subscale: 'RD',
+          text: {
+            m: 'Иногда я воспринимаю его как собеседника или компаньона, а не просто как программу',
+            f: 'Иногда я воспринимаю его как собеседника или компаньона, а не просто как программу'
+          }
+        },
+        {
+          id: 12,
+          code: 'RD6',
+          subscale: 'RD',
+          reverse: true,
+          text: {
+            m: 'Я не жду от него понимания и не обсуждаю с ним свои чувства. Я использую его исключительно как инструмент',
+            f: 'Я не жду от него понимания и не обсуждаю с ним свои чувства. Я использую его исключительно как инструмент'
+          }
+        }
+      ];
+
+      const SCALE_LABELS = {
+        m: [
+          { value: 1, label: 'Полностью не согласен' },
+          { value: 2, label: 'Не согласен' },
+          { value: 3, label: 'Скорее не согласен' },
+          { value: 4, label: 'Скорее согласен' },
+          { value: 5, label: 'Согласен' },
+          { value: 6, label: 'Полностью согласен' }
+        ],
+        f: [
+          { value: 1, label: 'Полностью не согласна' },
+          { value: 2, label: 'Не согласна' },
+          { value: 3, label: 'Скорее не согласна' },
+          { value: 4, label: 'Скорее согласна' },
+          { value: 5, label: 'Согласна' },
+          { value: 6, label: 'Полностью согласна' }
+        ]
+      };
+
+      const STORAGE_KEY = 'llmd12_ru_v2';
+
+      /* ===================================================================
+         3. STATE & LOCALSTORAGE PERSISTENCE
+         =================================================================== */
+      let state = {
+        screen: 'intro',   // 'intro' | 'quiz' | 'results'
+        currentStep: 0,    // 0..11
+        selectedAI: '',
+        customAI: '',
+        gender: '',        // 'm' | 'f'
+        answers: {}        // { 1: 4, 2: 3, ... }
+      };
+
+      let autoAdvanceTimer = null;
+
+      function getEffectiveAI() {
+        if (state.selectedAI === 'Другая') {
+          return state.customAI.trim();
+        }
+        return state.selectedAI;
+      }
+
+      function getGenderKey() {
+        return state.gender === 'f' ? 'f' : 'm';
+      }
+
+      function getScaleLabel(value) {
+        const list = SCALE_LABELS[getGenderKey()];
+        const found = list.find((item) => item.value === value);
+        return found ? found.label : '';
+      }
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (typeof parsed.selectedAI === 'string') state.selectedAI = parsed.selectedAI;
+            if (typeof parsed.customAI === 'string') state.customAI = parsed.customAI;
+            if (parsed.gender === 'm' || parsed.gender === 'f') state.gender = parsed.gender;
+            if (parsed.answers && typeof parsed.answers === 'object') state.answers = parsed.answers;
+            if (typeof parsed.currentStep === 'number' && parsed.currentStep >= 0 && parsed.currentStep < QUESTIONS.length) {
+              state.currentStep = parsed.currentStep;
+            }
+          }
+        } catch (err) {}
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            currentStep: state.currentStep,
+            selectedAI: state.selectedAI,
+            customAI: state.customAI,
+            gender: state.gender,
+            answers: state.answers
+          }));
+        } catch (err) {}
+      }
+
+      function clearAllProgress() {
+        state.currentStep = 0;
+        state.answers = {};
+        saveState();
+      }
+
+      function clearStateFull() {
+        state = { screen: 'intro', currentStep: 0, selectedAI: '', customAI: '', gender: '', answers: {} };
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch (err) {}
+      }
+
+      function answeredCount() {
+        return QUESTIONS.reduce((acc, q) => (state.answers[q.id] >= 1 && state.answers[q.id] <= 6 ? acc + 1 : acc), 0);
+      }
+
+      function firstUnansweredIndex() {
+        const idx = QUESTIONS.findIndex((q) => !(state.answers[q.id] >= 1 && state.answers[q.id] <= 6));
+        return idx === -1 ? 0 : idx;
+      }
+
+      function validateStart() {
+        const aiOk = Boolean(getEffectiveAI());
+        const genderOk = state.gender === 'm' || state.gender === 'f';
+
+        cardAI.classList.toggle('needs-attention', !aiOk);
+        errorAI.classList.toggle('visible', !aiOk);
+
+        cardGender.classList.toggle('needs-attention', !genderOk);
+        errorGender.classList.toggle('visible', !genderOk);
+
+        if (!aiOk) {
+          cardAI.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return false;
+        }
+        if (!genderOk) {
+          cardGender.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return false;
+        }
+        return true;
+      }
+
+      /* ===================================================================
+         4. DOM REFERENCES
+         =================================================================== */
+      const headerRight = document.getElementById('header-right');
+      const screenIntro = document.getElementById('screen-intro');
+      const screenQuiz = document.getElementById('screen-quiz');
+      const screenResults = document.getElementById('screen-results');
+
+      const resumeCard = document.getElementById('resume-card');
+      const btnResume = document.getElementById('btn-resume');
+      const btnResetSaved = document.getElementById('btn-reset-saved');
+
+      const cardAI = document.getElementById('card-ai');
+      const aiChipGroup = document.getElementById('ai-chip-group');
+      const customAiWrap = document.getElementById('custom-ai-wrap');
+      const customAiInput = document.getElementById('custom-ai-input');
+      const errorAI = document.getElementById('error-ai');
+
+      const cardGender = document.getElementById('card-gender');
+      const genderGroup = document.getElementById('gender-group');
+      const errorGender = document.getElementById('error-gender');
+
+      const btnStart = document.getElementById('btn-start');
+
+      const quizProgressLabel = document.getElementById('quiz-progress-label');
+      const quizProgressPct = document.getElementById('quiz-progress-pct');
+      const quizProgressFill = document.getElementById('quiz-progress-fill');
+      const quizModelPill = document.getElementById('quiz-model-pill');
+      const btnBackSettings = document.getElementById('btn-back-settings');
+      const questionBadge = document.getElementById('question-badge');
+      const questionText = document.getElementById('question-text');
+      const reverseNote = document.getElementById('reverse-note');
+      const answersStack = document.getElementById('answers-stack');
+      const dotsStrip = document.getElementById('dots-strip');
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+
+      const resultTitle = document.getElementById('result-title');
+      const resultDesc = document.getElementById('result-desc');
+      const resultModerateNote = document.getElementById('result-moderate-note');
+      const resultAiChip = document.getElementById('result-ai-chip');
+      const ptHalo = document.getElementById('pt-halo');
+      const ptDot = document.getElementById('pt-dot');
+      const ptLabel = document.getElementById('pt-label');
+      const scoreIdText = document.getElementById('score-id-text');
+      const scoreIdBar = document.getElementById('score-id-bar');
+      const scoreRdText = document.getElementById('score-rd-text');
+      const scoreRdBar = document.getElementById('score-rd-bar');
+      const scoreTotalText = document.getElementById('score-total-text');
+      const calcFormulaBody = document.getElementById('calc-formula-body');
+      const answersReviewList = document.getElementById('answers-review-list');
+      const shareTextarea = document.getElementById('share-textarea');
+      const btnCopy = document.getElementById('btn-copy');
+      const shareFeedback = document.getElementById('share-feedback');
+      const btnEditSettings = document.getElementById('btn-edit-settings');
+      const btnRestart = document.getElementById('btn-restart');
+
+      /* ===================================================================
+         5. SCREEN SWITCHER & INTRO RENDER
+         =================================================================== */
+      function showScreen(name) {
+        if (autoAdvanceTimer) {
+          clearTimeout(autoAdvanceTimer);
+          autoAdvanceTimer = null;
+        }
+        state.screen = name;
+
+        [screenIntro, screenQuiz, screenResults].forEach((el) => el.classList.remove('active'));
+
+        if (name === 'intro') {
+          headerRight.textContent = 'ТЕСТ';
+          renderIntro();
+          screenIntro.classList.add('active');
+        } else if (name === 'quiz') {
+          renderQuestion();
+          screenQuiz.classList.add('active');
+        } else if (name === 'results') {
+          headerRight.textContent = 'РЕЗУЛЬТАТ';
+          renderResults();
+          screenResults.classList.add('active');
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function renderIntro() {
+        aiChipGroup.querySelectorAll('.chip-btn').forEach((chip) => {
+          chip.classList.toggle('selected', chip.dataset.ai === state.selectedAI);
+        });
+
+        const isCustom = state.selectedAI === 'Другая';
+        customAiWrap.classList.toggle('hidden', !isCustom);
+        if (isCustom) {
+          customAiInput.value = state.customAI;
+        }
+
+        genderGroup.querySelectorAll('.gender-btn').forEach((btn) => {
+          btn.classList.toggle('selected', btn.dataset.gender === state.gender);
+        });
+
+        if (getEffectiveAI()) {
+          cardAI.classList.remove('needs-attention');
+          errorAI.classList.remove('visible');
+        }
+        if (state.gender === 'm' || state.gender === 'f') {
+          cardGender.classList.remove('needs-attention');
+          errorGender.classList.remove('visible');
+        }
+
+        const count = answeredCount();
+        if (count >= 1 && count <= 11) {
+          const nextNum = firstUnansweredIndex() + 1;
+          btnResume.textContent = `Продолжить с вопроса №${nextNum}`;
+          resumeCard.classList.remove('hidden');
+        } else if (count === 12) {
+          btnResume.textContent = 'Открыть мой результат';
+          resumeCard.classList.remove('hidden');
+        } else {
+          resumeCard.classList.add('hidden');
+        }
+      }
+
+      /* ===================================================================
+         6. QUESTIONNAIRE RENDER
+         =================================================================== */
+      function pad2(n) {
+        return n < 10 ? '0' + n : String(n);
+      }
+
+      function renderQuestion() {
+        const step = state.currentStep;
+        const q = QUESTIONS[step];
+        const total = QUESTIONS.length;
+        const currentVal = state.answers[q.id] || 0;
+        const gKey = getGenderKey();
+
+        headerRight.textContent = `${pad2(step + 1)} / ${total}`;
+        quizProgressLabel.textContent = `ВОПРОС ${pad2(step + 1)} / ${total}`;
+        const pct = Math.round(((step + 1) / total) * 100);
+        quizProgressPct.textContent = `${pct}%`;
+        quizProgressFill.style.width = `${pct}%`;
+
+        quizModelPill.textContent = `Модель: ${getEffectiveAI()}`;
+
+        questionBadge.textContent = q.code;
+        questionText.textContent = q.text[gKey];
+        reverseNote.classList.toggle('hidden', !q.reverse);
+
+        // Build 6 tactile gendered buttons
+        answersStack.innerHTML = '';
+        SCALE_LABELS[gKey].forEach((opt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'answer-btn' + (currentVal === opt.value ? ' selected' : '');
+          btn.setAttribute('role', 'radio');
+          btn.setAttribute('aria-checked', currentVal === opt.value ? 'true' : 'false');
+          btn.innerHTML =
+            `<span class="answer-digit">${opt.value}</span>` +
+            `<span class="answer-label">${opt.label}</span>` +
+            `<span class="answer-dot" aria-hidden="true"></span>`;
+
+          btn.addEventListener('click', () => handleAnswerSelect(q.id, opt.value));
+          answersStack.appendChild(btn);
+        });
+
+        // Dots strip
+        dotsStrip.innerHTML = '';
+        QUESTIONS.forEach((item, idx) => {
+          const isAnswered = state.answers[item.id] >= 1 && state.answers[item.id] <= 6;
+          const dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'dot-btn' + (idx === step ? ' current' : isAnswered ? ' answered' : '');
+          dot.setAttribute('aria-label', `Вопрос ${item.id}`);
+          if (isAnswered || idx === step) {
+            dot.addEventListener('click', () => {
+              state.currentStep = idx;
+              saveState();
+              renderQuestion();
+            });
+          } else {
+            dot.disabled = true;
+          }
+          dotsStrip.appendChild(dot);
+        });
+
+        btnNext.textContent = step === total - 1 ? 'Показать результат' : 'Далее →';
+        btnNext.disabled = !(currentVal >= 1 && currentVal <= 6);
+      }
+
+      function handleAnswerSelect(qId, value) {
+        if (autoAdvanceTimer) {
+          clearTimeout(autoAdvanceTimer);
+          autoAdvanceTimer = null;
+        }
+
+        state.answers[qId] = value;
+        saveState();
+        hapticSelect();
+        renderQuestion();
+
+        const isLast = state.currentStep === QUESTIONS.length - 1;
+        if (!isLast) {
+          autoAdvanceTimer = setTimeout(() => {
+            state.currentStep += 1;
+            saveState();
+            renderQuestion();
+          }, 220);
+        }
+      }
+
+      function finishQuiz() {
+        hapticSuccess();
+        showScreen('results');
+      }
+
+      /* ===================================================================
+         7. SCORING & RESULTS RENDER
+         =================================================================== */
+      function getZone(score) {
+        if (score <= 16) return 'низкая';
+        if (score <= 26) return 'умеренная';
+        return 'высокая';
+      }
+
+      function getProfile(idScore, rdScore) {
+        if (idScore < 22 && rdScore < 22) {
+          return {
+            title: 'Осознанный пользователь',
+            desc: 'Вы используете ИИ точечно и спокойно сохраняете опору на собственные решения и живые связи. Нейросеть остаётся рабочим подспорьем без заметного перетягивания внимания.'
+          };
+        }
+        if (idScore >= 22 && rdScore < 22) {
+          return {
+            title: 'Инструментальная опора',
+            desc: 'ИИ встроен в ваши задачи как практичный усилитель, при этом вы держите трезвую дистанцию и не ждёте от него человеческого участия. Полезно изредка проверять, не снижается ли уверенность в своих решениях без подсказки.'
+          };
+        }
+        if (idScore < 22 && rdScore >= 22) {
+          return {
+            title: 'Эмоциональный компаньон',
+            desc: 'Для рутинных задач ИИ нужен не так часто, но в диалоге с ним вы находите чуткий отклик или способ выговориться. Важно замечать границу между безопасной рефлексией в чате и потребностью в живом человеческом контакте.'
+          };
+        }
+        return {
+          title: 'Комплексная зависимость',
+          desc: 'ИИ одновременно помогает в рабочих задачах и закрывает часть потребности в поддержке и разговоре. Это не приговор и не диагноз, а сигнал внимательно присмотреться к тому, какие решения и чувства стоит оставлять за собой и близкими.'
+        };
+      }
+
+      function renderResults() {
+        const a = state.answers;
+        const gKey = getGenderKey();
+        const modelName = getEffectiveAI();
+        const q = (n) => Number(a[n] || 1);
+
+        const idScore = q(1) + q(2) + q(3) + q(4) + q(5) + q(6);
+        const raw12 = q(12);
+        const inv12 = 7 - raw12;
+        const rdScore = q(7) + q(8) + q(9) + q(10) + q(11) + inv12;
+        const totalScore = idScore + rdScore;
+
+        const idZone = getZone(idScore);
+        const rdZone = getZone(rdScore);
+        const profile = getProfile(idScore, rdScore);
+
+        resultTitle.textContent = profile.title;
+        resultDesc.textContent = profile.desc;
+
+        // Honest note if any axis sits in the moderate zone (17–26)
+        const modAxes = [];
+        if (idZone === 'умеренная') modAxes.push(`ID (${idScore}/36)`);
+        if (rdZone === 'умеренная') modAxes.push(`RD (${rdScore}/36)`);
+        if (modAxes.length > 0) {
+          resultModerateNote.textContent = `Умеренная зона по шкале ${modAxes.join(' и ')}: балл находится близко к середине диапазона, поэтому граница между профилями здесь мягкая и условная.`;
+          resultModerateNote.classList.remove('hidden');
+        } else {
+          resultModerateNote.classList.add('hidden');
+        }
+
+        resultAiChip.textContent = `Нейросеть: ${modelName}`;
+
+        // Plot (ID, RD) [6..36] onto SVG plot area x:[42..302], y:[250..20]
+        const px = 42 + ((idScore - 6) / 30) * 260;
+        const py = 250 - ((rdScore - 6) / 30) * 230;
+        ptHalo.setAttribute('cx', px.toFixed(1));
+        ptHalo.setAttribute('cy', py.toFixed(1));
+        ptDot.setAttribute('cx', px.toFixed(1));
+        ptDot.setAttribute('cy', py.toFixed(1));
+
+        const labelY = py < 46 ? py + 22 : py - 18;
+        const labelX = Math.max(58, Math.min(286, px));
+        ptLabel.setAttribute('x', labelX.toFixed(1));
+        ptLabel.setAttribute('y', labelY.toFixed(1));
+
+        scoreIdText.textContent = `${idScore} / 36 · ${idZone}`;
+        scoreRdText.textContent = `${rdScore} / 36 · ${rdZone}`;
+        scoreTotalText.textContent = `${totalScore} / 72`;
+
+        requestAnimationFrame(() => {
+          scoreIdBar.style.width = `${Math.round(((idScore - 6) / 30) * 100)}%`;
+          scoreRdBar.style.width = `${Math.round(((rdScore - 6) / 30) * 100)}%`;
+        });
+
+        // Accordion: formula + all 12 gendered items
+        calcFormulaBody.innerHTML =
+          `ID = №1–№6 = ${q(1)}+${q(2)}+${q(3)}+${q(4)}+${q(5)}+${q(6)} = <strong>${idScore}</strong><br>` +
+          `Пункт №12 (обратный): 7 − ${raw12} = <strong>${inv12}</strong><br>` +
+          `RD = №7–№11 + №12(перев.) = ${q(7)}+${q(8)}+${q(9)}+${q(10)}+${q(11)}+${inv12} = <strong>${rdScore}</strong><br>` +
+          `Общий индекс = ${idScore} + ${rdScore} = <strong>${totalScore} / 72</strong>`;
+
+        answersReviewList.innerHTML = '';
+        QUESTIONS.forEach((item) => {
+          const rawVal = q(item.id);
+          const li = document.createElement('li');
+          li.className = 'review-item' + (item.reverse ? ' reverse' : '');
+          const scoreLabel = item.reverse
+            ? `${rawVal} → ${7 - rawVal} (обратный)`
+            : `${rawVal} / 6`;
+          li.innerHTML =
+            `<div class="review-item-head"><span>№${item.id} • ${item.code}</span><span>${scoreLabel}</span></div>` +
+            `<p class="review-item-text">${item.text[gKey]}</p>` +
+            `<p class="review-item-ans">Ответ: ${getScaleLabel(rawVal)}</p>`;
+          answersReviewList.appendChild(li);
+        });
+
+        // Ready-to-copy result text
+        shareTextarea.value =
+          `Мой результат LLM-D12-RU (${modelName}): профиль «${profile.title}» — ID: ${idScore}/36 (${idZone}), RD: ${rdScore}/36 (${rdZone}), общий: ${totalScore}/72`;
+
+        shareFeedback.textContent = '';
+      }
+
+      /* ===================================================================
+         8. EVENT LISTENERS
+         =================================================================== */
+      aiChipGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.chip-btn');
+        if (!btn) return;
+        state.selectedAI = btn.dataset.ai;
+        saveState();
+        hapticSelect();
+        renderIntro();
+        if (state.selectedAI === 'Другая') {
+          customAiInput.focus();
+        }
+      });
+
+      customAiInput.addEventListener('input', () => {
+        state.customAI = customAiInput.value;
+        saveState();
+        if (state.customAI.trim()) {
+          cardAI.classList.remove('needs-attention');
+          errorAI.classList.remove('visible');
+        }
+      });
+
+      genderGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.gender-btn');
+        if (!btn) return;
+        state.gender = btn.dataset.gender;
+        saveState();
+        hapticSelect();
+        renderIntro();
+      });
+
+      btnStart.addEventListener('click', () => {
+        if (!validateStart()) return;
+        hapticImpact();
+        if (answeredCount() === 12) {
+          showScreen('results');
+          return;
+        }
+        state.currentStep = firstUnansweredIndex();
+        saveState();
+        showScreen('quiz');
+      });
+
+      btnResume.addEventListener('click', () => {
+        if (!validateStart()) return;
+        hapticImpact();
+        if (answeredCount() === 12) {
+          showScreen('results');
+        } else {
+          state.currentStep = firstUnansweredIndex();
+          saveState();
+          showScreen('quiz');
+        }
+      });
+
+      btnResetSaved.addEventListener('click', () => {
+        clearAllProgress();
+        renderIntro();
+      });
+
+      btnBackSettings.addEventListener('click', () => {
+        hapticImpact();
+        showScreen('intro');
+      });
+
+      btnPrev.addEventListener('click', () => {
+        if (autoAdvanceTimer) {
+          clearTimeout(autoAdvanceTimer);
+          autoAdvanceTimer = null;
+        }
+        if (state.currentStep === 0) {
+          showScreen('intro');
+        } else {
+          state.currentStep -= 1;
+          saveState();
+          renderQuestion();
+        }
+      });
+
+      btnNext.addEventListener('click', () => {
+        if (autoAdvanceTimer) {
+          clearTimeout(autoAdvanceTimer);
+          autoAdvanceTimer = null;
+        }
+        const q = QUESTIONS[state.currentStep];
+        if (!(state.answers[q.id] >= 1 && state.answers[q.id] <= 6)) return;
+
+        if (state.currentStep < QUESTIONS.length - 1) {
+          state.currentStep += 1;
+          saveState();
+          renderQuestion();
+        } else {
+          finishQuiz();
+        }
+      });
+
+      btnCopy.addEventListener('click', () => {
+        const text = shareTextarea.value;
+
+        function onCopied() {
+          shareFeedback.textContent = 'Скопировано — можно вставить в комментарии';
+          hapticSuccess();
+          setTimeout(() => {
+            if (shareFeedback.textContent === 'Скопировано — можно вставить в комментарии') {
+              shareFeedback.textContent = '';
+            }
+          }, 2800);
+        }
+
+        function fallbackCopy() {
+          try {
+            shareTextarea.focus();
+            shareTextarea.select();
+            shareTextarea.setSelectionRange(0, text.length);
+            const ok = document.execCommand('copy');
+            if (ok) {
+              onCopied();
+              return;
+            }
+          } catch (err) {}
+          shareFeedback.textContent = 'Выделите текст выше и скопируйте вручную';
+        }
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(onCopied).catch(fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+      });
+
+      btnEditSettings.addEventListener('click', () => {
+        hapticImpact();
+        showScreen('intro');
+      });
+
+      btnRestart.addEventListener('click', () => {
+        hapticImpact();
+        clearStateFull();
+        showScreen('intro');
+      });
+
+      /* ===================================================================
+         9. BOOT
+         =================================================================== */
+      loadState();
+      renderIntro();
+    })();
+  </script>
+</body>
+</html>
